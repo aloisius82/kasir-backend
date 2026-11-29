@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { Decimal } from '@prisma/client/runtime/library'
+import { error } from 'console'
 
 @Injectable()
 export class PenjualanService {
@@ -31,6 +32,10 @@ export class PenjualanService {
                 session: data.session ? data.session : 1,
                 paymentType: data.paymentType ? data.paymentType : 'cash',
                 paymentRef: data.paymentRef ? data.paymentRef : null,
+                bayar: data.bayar ? new Decimal(data.bayar) : new Decimal(0),
+                kembalian: data.kembalian
+                    ? new Decimal(data.kembalian)
+                    : new Decimal(0),
                 detailPenjualan: {
                     create: data.items.map((item) => {
                         return {
@@ -70,7 +75,10 @@ export class PenjualanService {
                                     }
                                 })
                                 .then((res) => {
-                                    // console.log(res)
+                                    console.log(res)
+                                })
+                                .catch((error) => {
+                                    console.log(error)
                                 })
                         this.prisma.barang
                             .update({
@@ -99,6 +107,9 @@ export class PenjualanService {
                                             }
                                         })
                                     })
+                            })
+                            .catch((e) => {
+                                console.log(e)
                             })
                     }
                 })

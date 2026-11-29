@@ -8,29 +8,32 @@ datasource db {
 }
 
 model User {
-  id               Int               @id @default(autoincrement())
-  username         String            @unique
-  password         String
-  role             String
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-  lastActive       DateTime?
-  lastLogin        DateTime?
-  status           UserStatus        @default(active)
-  token            String?
-  order            Order[]
-  penerimaan       Penerimaan[]
-  penjualan        Penjualan[]
-  transaksiBarangs transaksiBarang[]
-  stockOpnames     StockOpname[]
+  id                Int               @id @default(autoincrement())
+  username          String            @unique
+  password          String
+  role              String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  lastActive        DateTime?
+  lastLogin         DateTime?
+  status            UserStatus        @default(active)
+  token             String?
+  order             Order[]
+  penerimaan        Penerimaan[]
+  penerimaanDibayar Penerimaan[]      @relation("PenerimaanPembayar")
+  penjualan         Penjualan[]
+  returBarang       ReturBarang[]
+  stockOpnames      StockOpname[]
+  transaksiBarangs  transaksiBarang[]
 }
 
 model Kategori {
-  id        Int      @id @default(autoincrement())
-  nama      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        Int        @id @default(autoincrement())
+  nama      String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
   barang    Barang[]
+  Barang_1  Barang_1[]
 }
 
 model Barang {
@@ -47,15 +50,16 @@ model Barang {
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   qty                Int                 @default(0)
+  inactive           Boolean             @default(false)
   kategori           Kategori            @relation(fields: [kategoriId], references: [id])
   saleLokasi         Lokasi?             @relation(fields: [saleLokasiId], references: [id])
   detailOrder        DetailOrder[]
   detailPenerimaan   DetailPenerimaan[]
   detailPenjualan    DetailPenjualan[]
-  stok               Stok[]
-  inactive           Boolean             @default(false)
-  transaksiBarangs   transaksiBarang[]
+  detailReturBarang  DetailReturBarang[]
   detailStockOpnames DetailStockOpname[]
+  stok               Stok[]
+  transaksiBarangs   transaksiBarang[]
 
   @@index([kategoriId], map: "Barang_kategoriId_fkey")
   @@index([saleLokasiId], map: "Barang_saleLokasiId_fkey")
@@ -71,9 +75,12 @@ model Penjualan {
   session         Int
   discountAmount  Decimal           @default(0.000000000000000000000000000000)
   discountPercent Decimal           @default(0.000000000000000000000000000000)
-  discountRef     String?           
+  discountRef     String?
+  paymentRef      String?
   paymentType     PaymentType       @default(cash)
-  paymentRef      String?           
+  bayar           Decimal?
+  kembalian       Decimal?
+  remark          String?
   detailPenjualan DetailPenjualan[]
   user            User              @relation(fields: [userId], references: [id])
 
@@ -101,15 +108,17 @@ model DetailPenjualan {
 }
 
 model Supplier {
-  id        Int      @id @default(autoincrement())
-  nama      String
-  alamat    String?
-  telepon   String?
-  pic       String?
-  picPhone  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  order     Order[]
+  id          Int           @id @default(autoincrement())
+  nama        String
+  alamat      String?
+  telepon     String?
+  pic         String?
+  picPhone    String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  order       Order[]
+  penerimaan  Penerimaan[]
+  returBarang ReturBarang[]
 }
 
 model Order {
@@ -149,23 +158,42 @@ model DetailOrder {
 }
 
 model Penerimaan {
-  id               Int                @id @default(autoincrement())
-  tanggal          DateTime           @default(now())
-  userId           Int
-  total            Decimal
-  noReferensi      String?
-  orderId          Int?
-  pengirim         String?
-  remark           String?
-  status           StatusPenerimaan
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
-  detailPenerimaan DetailPenerimaan[]
-  order            Order?             @relation(fields: [orderId], references: [id])
-  user             User               @relation(fields: [userId], references: [id])
+  id                Int                @id @default(autoincrement())
+  tanggal           DateTime           @default(now())
+  userId            Int
+  userIdPembayar    Int?
+  namaPembayar      String?
+  total             Decimal
+  pembayaran        Decimal?
+  noReferensi       String?
+  orderId           Int?
+  supplierId        Int?
+  pengirim          String?
+  remark            String?
+  termin            String?
+  metode            String?            @default("cash")
+  status            StatusPenerimaan
+  tanggalJatuhTempo DateTime?
+  biayaPengiriman   Decimal            @default(0)
+  biayaAdmin        Decimal            @default(0)
+  biayaLain         Decimal            @default(0)
+  refTagihan        String?
+  refPembayaran     String?
+  tanggalPembayaran DateTime?
+  statusPembayaran  String?
+  remarkPembayaran  String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  detailPenerimaan  DetailPenerimaan[]
+  order             Order?             @relation(fields: [orderId], references: [id])
+  supplier          Supplier?          @relation(fields: [supplierId], references: [id])
+  user              User               @relation(fields: [userId], references: [id])
+  pembayar          User?              @relation("PenerimaanPembayar", fields: [userIdPembayar], references: [id])
 
   @@index([orderId], map: "Penerimaan_orderId_fkey")
+  @@index([supplierId], map: "Penerimaan_supplierId_fkey")
   @@index([userId], map: "Penerimaan_userId_fkey")
+  @@index([userIdPembayar], map: "Penerimaan_userIdPembayar_fkey")
 }
 
 model DetailPenerimaan {
@@ -175,15 +203,49 @@ model DetailPenerimaan {
   jumlah       Int
   hargaBeli    Decimal
   subtotal     Decimal
-  batch        String?
-  expired      DateTime?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
+  batch        String?
+  expired      DateTime?
   barang       Barang     @relation(fields: [barangId], references: [id])
   penerimaan   Penerimaan @relation(fields: [penerimaanId], references: [id])
 
   @@index([barangId], map: "DetailPenerimaan_barangId_fkey")
   @@index([penerimaanId], map: "DetailPenerimaan_penerimaanId_fkey")
+}
+
+model ReturBarang {
+  id                Int                 @id @default(autoincrement())
+  tanggal           DateTime            @default(now())
+  userId            Int
+  supplierId        Int?
+  total             Decimal
+  noReferensi       String?
+  remark            String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  detailReturBarang DetailReturBarang[]
+  supplier          Supplier?           @relation(fields: [supplierId], references: [id])
+  user              User                @relation(fields: [userId], references: [id])
+
+  @@index([supplierId], map: "ReturBarang_supplierId_fkey")
+  @@index([userId], map: "ReturBarang_userId_fkey")
+}
+
+model DetailReturBarang {
+  id            Int         @id @default(autoincrement())
+  returBarangId Int
+  barangId      Int
+  jumlah        Int
+  hargaBeli     Decimal
+  subtotal      Decimal
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  barang        Barang      @relation(fields: [barangId], references: [id])
+  returBarang   ReturBarang @relation(fields: [returBarangId], references: [id])
+
+  @@index([barangId], map: "DetailReturBarang_barangId_fkey")
+  @@index([returBarangId], map: "DetailReturBarang_returBarangId_fkey")
 }
 
 model transaksiBarang {
@@ -195,8 +257,8 @@ model transaksiBarang {
   remark        String?
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
-  user          User                @relation(fields: [userId], references: [id])
   barang        Barang              @relation(fields: [barangId], references: [id])
+  user          User                @relation(fields: [userId], references: [id])
 
   @@index([barangId], map: "transaksiBarang_barangId_fkey")
   @@index([userId], map: "transaksiBarang_userId_fkey")
@@ -207,10 +269,11 @@ model StockOpname {
   tanggal            DateTime            @default(now())
   userId             Int
   remark             String?
-  user               User                @relation(fields: [userId], references: [id])
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
+  status             StockOpnameStatus   @default(open)
   detailStockOpnames DetailStockOpname[]
+  user               User                @relation(fields: [userId], references: [id])
 
   @@index([userId], map: "StockOpname_userId_fkey")
 }
@@ -224,22 +287,22 @@ model DetailStockOpname {
   selisih        Int
   adjustmentType StokcOpnameType
   remark         String?
-  stockOpname    StockOpname     @relation(fields: [stockOpnameId], references: [id])
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   barang         Barang          @relation(fields: [barangId], references: [id])
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  stockOpname    StockOpname     @relation(fields: [stockOpnameId], references: [id])
 
   @@index([barangId], map: "DetailStockOpname_barangId_fkey")
   @@index([stockOpnameId], map: "DetailStockOpname_stockOpnameId_fkey")
 }
 
 model Lokasi {
-  id        Int      @id @default(autoincrement())
-  nama      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        Int        @id @default(autoincrement())
+  nama      String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
   Barang    Barang[]
+  Barang_1  Barang_1[]
   stok      Stok[]
 }
 
@@ -262,6 +325,56 @@ model image {
   hash String @unique
   name String
   data Bytes
+}
+
+model Barang_1 {
+  id                Int      @id @default(autoincrement())
+  nama              String
+  deskripsi         String?
+  hargaJual         Decimal
+  hargaBeli         Decimal
+  hargaBeliTerakhir Decimal
+  hpp               Decimal
+  barcode           String?  @unique(map: "Barang_barcode_key1")
+  kategoriId        Int
+  saleLokasiId      Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime
+  qty               Int      @default(0)
+  Kategori          Kategori @relation(fields: [kategoriId], references: [id], map: "Barang_kategoriId_fkey1")
+  Lokasi            Lokasi?  @relation(fields: [saleLokasiId], references: [id], map: "Barang_saleLokasiId_fkey1")
+
+  @@index([kategoriId], map: "Barang_kategoriId_fkey1")
+  @@index([saleLokasiId], map: "Barang_saleLokasiId_fkey1")
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model stock_apotek_barcode {
+  nama_barang String? @db.VarChar(256)
+  BARCODE     String? @db.VarChar(256)
+
+  @@ignore
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model stock_apotek_barcode3 {
+  nama_barang String? @db.VarChar(128)
+  BARCODE     Int?
+  qty         String? @db.VarChar(50)
+  harga       String? @db.VarChar(50)
+
+  @@ignore
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model stock_apotek_barcode4 {
+  nama_barang String? @db.VarChar(128)
+  BARCODE     String? @db.VarChar(30)
+  qty         String? @db.VarChar(12)
+  harga       String? @db.VarChar(20)
+  id          Int
+
+  @@ignore
 }
 
 enum StatusOrder {
@@ -296,9 +409,9 @@ enum StokcOpnameType {
   keluar
   scrape
   expired
-  minusQtyAdjusment
+  minusQtyAdjustment
   initialQty
-  qtyAdjusment
+  qtyAdjustment
   countingQty
 }
 
@@ -312,8 +425,16 @@ enum TransaksiBarangType {
   retur
 }
 
-enum PaymentType{
+enum PaymentType {
   cash
   debit
   transfer
+}
+
+enum StockOpnameStatus {
+  open
+  deleted
+  close
+  cancel
+  validate
 }

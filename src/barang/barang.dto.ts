@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator'
+import {
+    IsNotEmpty,
+    IsNumber,
+    IsOptional,
+    IsString,
+    IsDateString
+} from 'class-validator'
 import { Decimal } from '@prisma/client/runtime/library'
 import { Type } from 'class-transformer'
 
@@ -94,12 +100,21 @@ export class DetailStockOpnameDto {
     @ApiProperty({ example: 1 })
     @IsNotEmpty()
     @IsNumber()
+    id?: number
+
+    @ApiProperty({ example: 1 })
+    @IsNotEmpty()
+    @IsNumber()
     barangId: number
 
     @ApiProperty({ example: 100 })
     @IsNotEmpty()
     @IsNumber()
     countQty: number
+
+    @ApiProperty({ example: 100 })
+    @IsNumber()
+    stockOpnameId: number
 
     @ApiProperty({
         example: 'Stok fisik lebih banyak dari sistem',
@@ -123,7 +138,7 @@ enum TypeStockOpname {
 export class StockOpnameDto {
     @ApiProperty({ example: '2025-12-31' })
     @IsNotEmpty()
-    @IsNumber()
+    @IsDateString()
     tanggal: Date
 
     @ApiProperty({ example: 'Koreksi stok', required: false })
@@ -137,6 +152,5 @@ export class StockOpnameDto {
     type: TypeStockOpname
 
     @ApiProperty({ type: [DetailStockOpnameDto] })
-    @IsNotEmpty()
     details: DetailStockOpnameDto[]
 }

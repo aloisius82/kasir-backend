@@ -11,6 +11,8 @@ import { PenjualanModule } from './penjualan/penjualan.module'
 import { ServeStaticModule } from '@nestjs/serve-static'
 import { join } from 'path'
 import { SupplierModule } from './supplier/supplier.module';
+import { PenerimaanBarangModule } from './penerimaan-barang/penerimaan-barang.module';
+import { ReturBarangModule } from './retur-barang/retur-barang.module';
 
 @Module({
     imports: [
@@ -30,7 +32,9 @@ import { SupplierModule } from './supplier/supplier.module';
         PrismaModule,
         BarangModule,
         PenjualanModule,
-        SupplierModule
+        SupplierModule,
+        PenerimaanBarangModule,
+        ReturBarangModule
     ],
     controllers: [AppController],
     providers: [AppService]

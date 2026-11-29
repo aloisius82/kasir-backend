@@ -30,8 +30,14 @@ import {
     CreateBarangDto,
     UpdateBarangDto,
     SearchQueryDto,
-    StockOpnameDto
+    StockOpnameDto,
+    DetailStockOpnameDto
 } from './barang.dto'
+// import { isNumber } from 'util'
+
+function isNumber(value: unknown): value is number {
+    return typeof value === 'number' && !Number.isNaN(value)
+}
 
 @Controller('barang')
 @ApiTags('barang')
@@ -88,6 +94,8 @@ export class BarangController {
     }
 
     @Get('search')
+    @UseGuards(AuthGuard)
+    @ApiBearerAuth()
     @ApiOperation({
         summary: 'Mencari barang berdasarkan kata kunci dengan paginasi'
     })
@@ -113,6 +121,14 @@ export class BarangController {
         return this.barangService.search(query)
     }
 
+    @Get('stock-opname')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles([Role.admin, Role.kasir])
+    @ApiBearerAuth()
+    getListStockOpname(@Request() req) {
+        return this.barangService.getListStockOpname(req.user.sub)
+    }
+
     @Get(':id')
     @UseGuards(AuthGuard)
     @ApiBearerAuth()
@@ -126,17 +142,95 @@ export class BarangController {
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Melakukan stock opname untuk barang' })
     async stockOpname(@Body() data: StockOpnameDto, @Request() req) {
-        if (!req.user || !req.user.id) {
+        console.log('Stock Opname Request Data:', data)
+        console.log('Request User:', req.user) // Log the user information from the request
+        if (!req.user || !req.user.sub) {
             throw new HttpException(
                 'User not found in request',
                 HttpStatus.UNAUTHORIZED
             )
         }
         try {
-            return await this.barangService.stockOpname(req.user.id, data)
+            return await this.barangService.stockOpname(req.user.sub, data)
         } catch (error) {
             throw new HttpException(error.message, HttpStatus.BAD_REQUEST)
         }
+    }
+
+    @Get('stock-opname/:id')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles([Role.admin, Role.kasir])
+    @ApiBearerAuth()
+    findOneStockOpname(@Param('id') id: string, @Request() req) {
+        if (id === 'all') {
+            return this.barangService.getListStockOpname(req.user.sub)
+        }
+        return this.barangService.findOneStockOpname(id, req.user.sub)
+    }
+
+    @Post('stock-opname-add-detail')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles([Role.admin, Role.kasir])
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Menambahkan detail stock opname' })
+    async stockOpnameAddDetail(
+        @Body() data: DetailStockOpnameDto,
+        @Request() req
+    ) {
+        if (
+            data.barangId === undefined ||
+            data.barangId === null ||
+            isNaN(data.barangId) ||
+            !isNumber(data.barangId)
+        ) {
+            throw new HttpException(
+                `Barang ID is required and must be a valid number`,
+                HttpStatus.BAD_REQUEST
+            )
+        }
+        return this.barangService.stockOpnameAddDetail(req.user.sub, data)
+        // try {
+        //     return this.barangService.stockOpnameAddDetail(req.user.sub, data)
+        // } catch (error) {
+        //     throw error
+        // }
+    }
+
+    @Put('stock-opname-edit-detail/:id')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles([Role.admin, Role.kasir])
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Menambahkan detail stock opname' })
+    async stockOpnameEditDetail(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() data: DetailStockOpnameDto,
+        @Request() req
+    ) {
+        if (
+            data.barangId === undefined ||
+            data.barangId === null ||
+            isNaN(data.barangId) ||
+            !isNumber(data.barangId)
+        ) {
+            throw new HttpException(
+                `Barang ID is required and must be a valid number`,
+                HttpStatus.BAD_REQUEST
+            )
+        }
+        return this.barangService.stockOpnameEditDetail(req.user.sub, id, data)
+    }
+
+    @Put('stock-opname-close/:id')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles([Role.admin, Role.kasir])
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Menutup stock opname' })
+    async closeStockOpname(
+        @Param('id', ParseIntPipe) id: number,
+        @Request() req
+    ) {
+        // Implementation for closing stock opname
+        return this.barangService.stockOpnameClose(id, req.user.sub)
     }
 
     @Put(':id')
@@ -144,7 +238,7 @@ export class BarangController {
     @Roles([Role.admin, Role.kasir])
     @ApiBearerAuth()
     update(
-        @Param('id', ParseIntPipe) id: any,
+        @Param('id', ParseIntPipe) id: number,
         @Body() data: UpdateBarangDto,
         @Request() req
     ) {
