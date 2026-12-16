@@ -117,6 +117,12 @@ export class BarangController {
         type: Number,
         description: 'Jumlah item per halaman'
     })
+    @ApiQuery({
+        name: 'supplierId',
+        required: false,
+        type: Number,
+        description: 'Filter berdasarkan supplier dari penerimaan barang'
+    })
     search(@Query() query: SearchQueryDto) {
         return this.barangService.search(query)
     }

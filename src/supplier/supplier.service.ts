@@ -21,29 +21,57 @@ export class SupplierService {
         })
     }
 
-    async list(search?: string, page: number = 1, limit: number = 10) {
+    async list(
+        search?: string,
+        page: number = 1,
+        limit: number = 10,
+        supplierId?: number,
+        barangId?: number
+    ) {
         const skip = (page - 1) * limit
-        const where = search
-            ? {
-                  OR: [
-                      { nama: { contains: search } },
-                      { telepon: { contains: search } },
-                      { pic: { contains: search } },
-                      { picPhone: { contains: search } }
-                  ]
-              }
-            : undefined
+        const where = {
+            ...(supplierId !== undefined || barangId !== undefined
+                ? {
+                      penerimaan: {
+                          some: {
+                              ...(supplierId !== undefined
+                                  ? { supplierId }
+                                  : {}),
+                              ...(barangId !== undefined
+                                  ? {
+                                        detailPenerimaan: {
+                                            some: { barangId }
+                                        }
+                                    }
+                                  : {})
+                          }
+                      }
+                  }
+                : {}),
+            ...(search
+                ? {
+                      OR: [
+                          { nama: { contains: search } },
+                          { telepon: { contains: search } },
+                          { pic: { contains: search } },
+                          { picPhone: { contains: search } }
+                      ]
+                  }
+                : {})
+        }
 
         const [data, total] = await this.prisma.$transaction([
             this.prisma.supplier.findMany({
-                where,
+                where: Object.keys(where).length ? where : undefined,
                 skip,
                 take: Number(limit),
                 orderBy: {
                     createdAt: 'desc'
                 }
             }),
-            this.prisma.supplier.count({ where })
+            this.prisma.supplier.count({
+                where: Object.keys(where).length ? where : undefined
+            })
         ])
 
         return {

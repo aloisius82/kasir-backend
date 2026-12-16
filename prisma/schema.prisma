@@ -8,23 +8,23 @@ datasource db {
 }
 
 model User {
-  id                Int               @id @default(autoincrement())
-  username          String            @unique
-  password          String
-  role              String
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  lastActive        DateTime?
-  lastLogin         DateTime?
-  status            UserStatus        @default(active)
-  token             String?
-  order             Order[]
-  penerimaan        Penerimaan[]
-  penerimaanDibayar Penerimaan[]      @relation("PenerimaanPembayar")
-  penjualan         Penjualan[]
-  returBarang       ReturBarang[]
-  stockOpnames      StockOpname[]
-  transaksiBarangs  transaksiBarang[]
+  id                   Int                    @id @default(autoincrement())
+  username             String                 @unique
+  password             String
+  role                 String
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  lastActive           DateTime?
+  lastLogin            DateTime?
+  status               UserStatus             @default(active)
+  token                String?
+  order                Order[]
+  penerimaan           Penerimaan[]
+  penjualan            Penjualan[]
+  pembayaranPenerimaan PembayaranPenerimaan[] @relation("PembayaranPenerimaanPembayar")
+  returBarang          ReturBarang[]
+  stockOpnames         StockOpname[]
+  transaksiBarangs     transaksiBarang[]
 }
 
 model Kategori {
@@ -158,42 +158,53 @@ model DetailOrder {
 }
 
 model Penerimaan {
-  id                Int                @id @default(autoincrement())
-  tanggal           DateTime           @default(now())
+  id                Int                    @id @default(autoincrement())
+  tanggal           DateTime               @default(now())
   userId            Int
-  userIdPembayar    Int?
-  namaPembayar      String?
   total             Decimal
-  pembayaran        Decimal?
   noReferensi       String?
   orderId           Int?
   supplierId        Int?
   pengirim          String?
   remark            String?
   termin            String?
-  metode            String?            @default("cash")
+  metode            String?                @default("cash")
   status            StatusPenerimaan
   tanggalJatuhTempo DateTime?
-  biayaPengiriman   Decimal            @default(0)
-  biayaAdmin        Decimal            @default(0)
-  biayaLain         Decimal            @default(0)
+  biayaPengiriman   Decimal                @default(0)
+  biayaAdmin        Decimal                @default(0)
+  biayaLain         Decimal                @default(0)
   refTagihan        String?
-  refPembayaran     String?
-  tanggalPembayaran DateTime?
-  statusPembayaran  String?
-  remarkPembayaran  String?
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
   detailPenerimaan  DetailPenerimaan[]
-  order             Order?             @relation(fields: [orderId], references: [id])
-  supplier          Supplier?          @relation(fields: [supplierId], references: [id])
-  user              User               @relation(fields: [userId], references: [id])
-  pembayar          User?              @relation("PenerimaanPembayar", fields: [userIdPembayar], references: [id])
+  pembayaran        PembayaranPenerimaan[]
+  order             Order?                 @relation(fields: [orderId], references: [id])
+  supplier          Supplier?              @relation(fields: [supplierId], references: [id])
+  user              User                   @relation(fields: [userId], references: [id])
 
   @@index([orderId], map: "Penerimaan_orderId_fkey")
   @@index([supplierId], map: "Penerimaan_supplierId_fkey")
   @@index([userId], map: "Penerimaan_userId_fkey")
-  @@index([userIdPembayar], map: "Penerimaan_userIdPembayar_fkey")
+}
+
+model PembayaranPenerimaan {
+  id            Int        @id @default(autoincrement())
+  penerimaanId  Int
+  jumlah        Decimal
+  tanggal       DateTime   @default(now())
+  metode        String?    @default("cash")
+  refPembayaran String?
+  remark        String?
+  userId        Int?
+  namaPembayar  String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  penerimaan    Penerimaan @relation(fields: [penerimaanId], references: [id], onDelete: Cascade)
+  user          User?      @relation("PembayaranPenerimaanPembayar", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([penerimaanId], map: "PembayaranPenerimaan_penerimaanId_fkey")
+  @@index([userId], map: "PembayaranPenerimaan_userId_fkey")
 }
 
 model DetailPenerimaan {
@@ -390,10 +401,9 @@ enum StatusPenerimaan {
   open
   terima
   close
-  terbayar
+  lunas
   cancel
   jatuh_tempo
-  paid
 }
 
 enum UserStatus {

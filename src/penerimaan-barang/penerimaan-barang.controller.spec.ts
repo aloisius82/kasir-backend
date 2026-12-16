@@ -9,6 +9,8 @@ describe('PenerimaanBarangController', () => {
         findOne: jest.Mock
         update: jest.Mock
         createDetail: jest.Mock
+            addPembayaran: jest.Mock
+            removePembayaran: jest.Mock
     }
 
     beforeEach(() => {
@@ -17,7 +19,9 @@ describe('PenerimaanBarangController', () => {
             findAll: jest.fn().mockResolvedValue([]),
             findOne: jest.fn().mockResolvedValue({ id: 1 }),
             update: jest.fn().mockResolvedValue({ id: 1 }),
-            createDetail: jest.fn().mockResolvedValue({ id: 99 })
+                createDetail: jest.fn().mockResolvedValue({ id: 99 }),
+                addPembayaran: jest.fn().mockResolvedValue({ id: 1 }),
+                removePembayaran: jest.fn().mockResolvedValue({ id: 1 })
         }
 
         controller = new PenerimaanBarangController(service as any)
@@ -96,5 +100,20 @@ describe('PenerimaanBarangController', () => {
         await controller.createDetail(payload)
 
         expect(service.createDetail).toHaveBeenCalledWith(payload)
+    })
+
+    it('should call service addPembayaran with the receipt id, payload and user', async () => {
+        const payload = { jumlah: 50000, metode: 'cash' }
+        const req = { user: { sub: 7 } }
+
+        await controller.addPembayaran(1, payload as any, req)
+
+        expect(service.addPembayaran).toHaveBeenCalledWith(1, payload, 7)
+    })
+
+    it('should call service removePembayaran with receipt and payment ids', async () => {
+        await controller.removePembayaran(1, 5)
+
+        expect(service.removePembayaran).toHaveBeenCalledWith(1, 5)
     })
 })

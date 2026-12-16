@@ -13,6 +13,7 @@ import { join } from 'path'
 import { SupplierModule } from './supplier/supplier.module';
 import { PenerimaanBarangModule } from './penerimaan-barang/penerimaan-barang.module';
 import { ReturBarangModule } from './retur-barang/retur-barang.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
     imports: [
@@ -34,7 +35,8 @@ import { ReturBarangModule } from './retur-barang/retur-barang.module';
         PenjualanModule,
         SupplierModule,
         PenerimaanBarangModule,
-        ReturBarangModule
+        ReturBarangModule,
+        AiModule
     ],
     controllers: [AppController],
     providers: [AppService]

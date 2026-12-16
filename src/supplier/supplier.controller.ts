@@ -71,13 +71,35 @@ export class SupplierController {
         type: Number,
         description: 'Items per page (default: 10)'
     })
+    @ApiQuery({
+        name: 'supplierId',
+        required: false,
+        type: Number,
+        description: 'Filter supplier yang memiliki penerimaan barang dengan supplierId ini'
+    })
+    @ApiQuery({
+        name: 'barangId',
+        required: false,
+        type: Number,
+        description: 'Filter supplier yang barangnya tercatat pada detail penerimaan'
+    })
     @ApiResponse({ status: 200, description: 'Return list of suppliers.' })
     list(
         @Query('search') search?: string,
         @Query('page') page?: number,
-        @Query('limit') limit?: number
+        @Query('limit') limit?: number,
+        @Query('supplierId', new ParseIntPipe({ optional: true }))
+        supplierId?: number,
+        @Query('barangId', new ParseIntPipe({ optional: true }))
+        barangId?: number
     ) {
-        return this.supplierService.list(search, page, limit)
+        return this.supplierService.list(
+            search,
+            page,
+            limit,
+            supplierId,
+            barangId
+        )
     }
 
     @Get(':id')
