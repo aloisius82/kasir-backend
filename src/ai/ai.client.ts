@@ -5,12 +5,13 @@ import {
     Logger,
     ServiceUnavailableException
 } from '@nestjs/common'
+import OpenAI from 'openai'
 import { AI_CONFIG, AiConfig } from './ai.config'
 
-export interface AiMessage {
-    role: 'system' | 'user' | 'assistant'
-    content: string
-}
+export type AiMessage =
+    | { role: 'system'; content: string }
+    | { role: 'user'; content: string }
+    | { role: 'assistant'; content: string }
 
 export interface AiChatOptions {
     temperature?: number
@@ -18,22 +19,24 @@ export interface AiChatOptions {
     json?: boolean
 }
 
-interface ChatCompletionResponse {
-    choices?: {
-        message?: { content?: string | null }
-        finish_reason?: string
-    }[]
-    error?: { message?: string }
-}
-
 @Injectable()
 export class AiClient {
     private readonly logger = new Logger(AiClient.name)
+    private readonly client?: OpenAI
 
-    constructor(@Inject(AI_CONFIG) private readonly config: AiConfig) {}
+    constructor(@Inject(AI_CONFIG) private readonly config: AiConfig) {
+        if (config.apiKey) {
+            this.client = new OpenAI({
+                apiKey: config.apiKey,
+                baseURL: config.baseUrl,
+                timeout: config.timeoutMs,
+                maxRetries: 0
+            })
+        }
+    }
 
     get isConfigured(): boolean {
-        return this.config.apiKey.length > 0
+        return this.client !== undefined
     }
 
     get model(): string {
@@ -44,60 +47,24 @@ export class AiClient {
         messages: AiMessage[],
         options: AiChatOptions = {}
     ): Promise<string> {
-        if (!this.isConfigured) {
+        if (!this.client) {
             throw new ServiceUnavailableException(
                 'AI belum dikonfigurasi. Set AI_API_KEY (dan opsional AI_BASE_URL, AI_MODEL) di file .env'
             )
         }
 
-        const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), this.config.timeoutMs)
-
         try {
-            const response = await fetch(
-                `${this.config.baseUrl}/chat/completions`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Authorization: `Bearer ${this.config.apiKey}`
-                    },
-                    body: JSON.stringify({
-                        model: this.config.model,
-                        messages,
-                        temperature:
-                            options.temperature ?? this.config.temperature,
-                        max_tokens: options.maxTokens ?? this.config.maxTokens,
-                        ...(options.json
-                            ? { response_format: { type: 'json_object' } }
-                            : {})
-                    }),
-                    signal: controller.signal
-                }
-            )
+            const response = await this.client.chat.completions.create({
+                model: this.config.model,
+                messages,
+                temperature: options.temperature ?? this.config.temperature,
+                max_tokens: options.maxTokens ?? this.config.maxTokens,
+                ...(options.json
+                    ? { response_format: { type: 'json_object' } }
+                    : {})
+            })
 
-            const raw = await response.text()
-
-            if (!response.ok) {
-                this.logger.error(
-                    `AI request gagal (${response.status}): ${raw.slice(0, 500)}`
-                )
-                throw new BadGatewayException(
-                    `Permintaan ke penyedia AI gagal (HTTP ${response.status})`
-                )
-            }
-
-            let payload: ChatCompletionResponse
-            try {
-                payload = JSON.parse(raw) as ChatCompletionResponse
-            } catch {
-                this.logger.error('Respons AI bukan JSON yang valid')
-                throw new BadGatewayException(
-                    'Respons dari penyedia AI tidak dapat dibaca'
-                )
-            }
-
-            const content = payload.choices?.[0]?.message?.content
+            const content = response.choices[0]?.message.content
             if (!content) {
                 throw new BadGatewayException(
                     'Penyedia AI mengembalikan respons kosong'
@@ -111,8 +78,19 @@ export class AiClient {
             ) {
                 throw error
             }
+
+            if (
+                error instanceof OpenAI.APIError &&
+                error.status !== undefined
+            ) {
+                this.logger.error(`AI request gagal (HTTP ${error.status})`)
+                throw new BadGatewayException(
+                    `Permintaan ke penyedia AI gagal (HTTP ${error.status})`
+                )
+            }
+
             const reason =
-                error instanceof Error && error.name === 'AbortError'
+                error instanceof OpenAI.APIConnectionTimeoutError
                     ? `timeout setelah ${this.config.timeoutMs}ms`
                     : error instanceof Error
                       ? error.message
@@ -121,8 +99,6 @@ export class AiClient {
             throw new ServiceUnavailableException(
                 `Tidak dapat menghubungi penyedia AI: ${reason}`
             )
-        } finally {
-            clearTimeout(timer)
         }
     }
 }
