@@ -19,6 +19,7 @@ import { Roles } from '../auth/roles.decorator'
 import { Role } from '../user/roles.enum'
 import { AiService } from './ai.service'
 import {
+    KategorisasiBarangDto,
     RestockRecommendationDto,
     SuggestKategoriDto,
     UpdateKategoriBarangDto
@@ -93,5 +94,30 @@ export class AiController {
     @ApiResponse({ status: 503, description: 'AI belum dikonfigurasi / gagal dihubungi.' })
     barangKategori(@Body() body: UpdateKategoriBarangDto) {
         return this.aiService.suggestKategori(body)
+    }
+
+    @Post('kategorisasi-barang')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles([Role.admin, Role.kasir])
+    @ApiOperation({
+        summary:
+            'Kategorikan barang menggunakan AI dan buat kategori baru bila perlu'
+    })
+    @ApiResponse({
+        status: 200,
+        description:
+            'Kategori barang diperbarui. barangId dapat berupa satu ID atau array; tanpa ID semua barang aktif diproses.'
+    })
+    @ApiResponse({ status: 400, description: 'Body tidak valid.' })
+    @ApiResponse({ status: 404, description: 'Barang tidak ditemukan.' })
+    @ApiResponse({
+        status: 503,
+        description: 'AI belum dikonfigurasi / gagal dihubungi.'
+    })
+    kategorisasiBarang(
+        @Body(new ValidationPipe({ transform: true, whitelist: true }))
+        body: KategorisasiBarangDto
+    ) {
+        return this.aiService.kategorisasiBarang(body)
     }
 }

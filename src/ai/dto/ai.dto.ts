@@ -1,4 +1,5 @@
 import {
+    ArrayNotEmpty,
     IsBoolean,
     IsInt,
     IsOptional,
@@ -7,7 +8,7 @@ import {
     Min
 } from 'class-validator'
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 
 export class RestockRecommendationDto {
     @ApiPropertyOptional({
@@ -57,6 +58,24 @@ export class RestockRecommendationDto {
     @Type(() => Number)
     @IsInt()
     kategoriId?: number
+
+    @ApiPropertyOptional({
+        example: [12, 15],
+        description:
+            'Batasi analisa pada daftar ID barang. Bisa dikirim berulang atau dipisahkan koma.'
+    })
+    @IsOptional()
+    @Transform(({ value }) =>
+        value === undefined
+            ? value
+            : (Array.isArray(value) ? value : [value])
+                  .flatMap((item) => String(item).split(','))
+                  .map((item) => Number(item))
+    )
+    @ArrayNotEmpty()
+    @IsInt({ each: true })
+    @Min(1, { each: true })
+    barangId?: number[]
 
     @ApiPropertyOptional({
         example: 20,
@@ -133,4 +152,20 @@ export class UpdateKategoriBarangDto {
     @IsOptional()
     @IsBoolean()
     terapkan?: boolean
+}
+
+export class KategorisasiBarangDto {
+    @ApiPropertyOptional({
+        oneOf: [
+            { type: 'integer', example: 12 },
+            { type: 'array', items: { type: 'integer' }, example: [12, 15] }
+        ],
+        description:
+            'ID barang tunggal atau daftar ID barang. Jika tidak dikirim, semua barang aktif diproses.'
+    })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt({ each: true })
+    @Min(1, { each: true })
+    barangId?: number | number[]
 }

@@ -14,6 +14,7 @@ import { SupplierModule } from './supplier/supplier.module';
 import { PenerimaanBarangModule } from './penerimaan-barang/penerimaan-barang.module';
 import { ReturBarangModule } from './retur-barang/retur-barang.module';
 import { AiModule } from './ai/ai.module';
+import { KategoriModule } from './kategori/kategori.module';
 
 @Module({
     imports: [
@@ -36,7 +37,8 @@ import { AiModule } from './ai/ai.module';
         SupplierModule,
         PenerimaanBarangModule,
         ReturBarangModule,
-        AiModule
+        AiModule,
+        KategoriModule
     ],
     controllers: [AppController],
     providers: [AppService]

@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { AiClient } from './ai.client'
-import { RestockRecommendationDto, SuggestKategoriDto } from './dto/ai.dto'
+import {
+    KategorisasiBarangDto,
+    RestockRecommendationDto,
+    SuggestKategoriDto
+} from './dto/ai.dto'
 
 export interface RestockItem {
     barangId: number
@@ -84,7 +88,18 @@ export class AiService {
             where: {
                 inactive: false,
                 qty: { lte: stokMaksimal },
-                ...(query.kategoriId ? { kategoriId: query.kategoriId } : {})
+                ...(query.kategoriId !== undefined && query.barangId
+                    ? {
+                          OR: [
+                              { kategoriId: query.kategoriId },
+                              { id: { in: query.barangId } }
+                          ]
+                      }
+                    : query.kategoriId !== undefined
+                      ? { kategoriId: query.kategoriId }
+                      : query.barangId
+                        ? { id: { in: query.barangId } }
+                        : {})
             },
             select: {
                 id: true,
@@ -129,8 +144,7 @@ export class AiService {
                 kategori: item.kategori?.nama ?? '-',
                 stok: item.qty,
                 terjual,
-                rataRataHarian:
-                    Math.round(rataRataHarian * 100) / 100,
+                rataRataHarian: Math.round(rataRataHarian * 100) / 100,
                 saranRestock: Math.max(kebutuhan - item.qty, 0)
             }
         })
@@ -153,7 +167,11 @@ export class AiService {
             )
             const parsed = this.parseJson<{
                 ringkasan?: string
-                items?: { barangId: number; prioritas?: string; alasan?: string }[]
+                items?: {
+                    barangId: number
+                    prioritas?: string
+                    alasan?: string
+                }[]
             }>(raw)
 
             ringkasan = parsed.ringkasan
@@ -269,9 +287,7 @@ export class AiService {
             kategoriNama,
             kategoriBaru: !nameMatched,
             confidence:
-                typeof parsed.confidence === 'number'
-                    ? parsed.confidence
-                    : 0,
+                typeof parsed.confidence === 'number' ? parsed.confidence : 0,
             alasan: parsed.alasan ?? '',
             diterapkan: false
         }
@@ -285,6 +301,85 @@ export class AiService {
         }
 
         return suggestion
+    }
+
+    async kategorisasiBarang(payload: KategorisasiBarangDto) {
+        const requestedIds =
+            payload.barangId === undefined
+                ? undefined
+                : Array.isArray(payload.barangId)
+                  ? [...new Set(payload.barangId)]
+                  : [payload.barangId]
+
+        if (requestedIds?.length === 0) {
+            throw new BadRequestException(
+                'barangId tidak boleh berupa array kosong'
+            )
+        }
+
+        const barang = await this.prisma.barang.findMany({
+            where: {
+                inactive: false,
+                ...(requestedIds ? { id: { in: requestedIds } } : {})
+            },
+            select: { id: true, nama: true },
+            orderBy: { id: 'asc' }
+        })
+
+        if (requestedIds && barang.length !== requestedIds.length) {
+            const foundIds = new Set(barang.map((item) => item.id))
+            const missingIds = requestedIds.filter((id) => !foundIds.has(id))
+            throw new NotFoundException(
+                `Barang dengan id ${missingIds.join(', ')} tidak ditemukan`
+            )
+        }
+
+        const barangById = new Map(barang.map((item) => [item.id, item]))
+        const barangToProcess = requestedIds
+            ? requestedIds.map((id) => {
+                  const item = barangById.get(id)
+                  if (!item) {
+                      throw new NotFoundException(
+                          `Barang dengan id ${id} tidak ditemukan`
+                      )
+                  }
+                  return item
+              })
+            : barang
+        const data: KategoriSuggestion[] = []
+
+        for (const item of barangToProcess) {
+            const suggestion = await this.suggestKategori({
+                barangId: item.id,
+                terapkan: true
+            })
+
+            if (suggestion.kategoriBaru) {
+                const namaKategori = suggestion.kategoriNama.trim()
+                if (!namaKategori || namaKategori.length > 100) {
+                    throw new BadGatewayException(
+                        'AI mengembalikan nama kategori kosong atau melebihi 100 karakter'
+                    )
+                }
+
+                const kategori = await this.prisma.kategori.upsert({
+                    where: { nama: namaKategori },
+                    create: { nama: namaKategori },
+                    update: {}
+                })
+                await this.prisma.barang.update({
+                    where: { id: item.id },
+                    data: { kategoriId: kategori.id }
+                })
+                suggestion.kategoriId = kategori.id
+                suggestion.kategoriNama = kategori.nama
+                suggestion.diterapkan = true
+            }
+
+            data.push(suggestion)
+        }
+
+        return { jumlahBarang: data.length, data }
     }
 
     private parseJson<T>(raw: string): T {

@@ -30,13 +30,18 @@ model User {
 model Kategori {
   id        Int        @id @default(autoincrement())
   nama      String     @unique
-  kode      String     @unique
+  kode      String?    @unique
+  parentId  Int?
   isActive  Boolean    @default(true)
   sortOrder Int        @default(0)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
+  parent    Kategori?  @relation("KategoriHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Kategori[] @relation("KategoriHierarchy")
   barang    Barang[]
   Barang_1  Barang_1[]
+
+  @@index([parentId])
 }
 
 model Barang {
