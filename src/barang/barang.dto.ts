@@ -94,6 +94,16 @@ export class SearchQueryDto {
     @Type(() => Number)
     @IsNumber()
     num?: number
+
+    @ApiProperty({
+        example: 1,
+        required: false,
+        description: 'Filter barang berdasarkan supplier dari penerimaan barang'
+    })
+    @IsOptional()
+    @Type(() => Number)
+    @IsNumber()
+    supplierId?: number
 }
 
 export class DetailStockOpnameDto {

@@ -3,6 +3,7 @@ import {
     Get,
     Post,
     Patch,
+    Delete,
     Body,
     Param,
     ParseIntPipe,
@@ -19,6 +20,7 @@ import {
 import {
     AddPenerimaanBarangDetailDto,
     CreatePenerimaanBarangDto,
+    CreatePembayaranPenerimaanDto,
     UpdatePenerimaanBarangDto
 } from './penerimaan-barang.dto'
 import { AuthGuard } from '../auth/auth.guard'
@@ -76,5 +78,31 @@ export class PenerimaanBarangController {
         data: AddPenerimaanBarangDetailDto
     ) {
         return this.penerimaanBarangService.createDetail(data)
+    }
+
+    @Post(':id/pembayaran')
+    @UseGuards(AuthGuard)
+    @ApiBearerAuth()
+    addPembayaran(
+        @Param('id', ParseIntPipe) id: number,
+        @Body(new ValidationPipe({ transform: true }))
+        data: CreatePembayaranPenerimaanDto,
+        @Request() req
+    ) {
+        return this.penerimaanBarangService.addPembayaran(
+            id,
+            data,
+            req.user.sub
+        )
+    }
+
+    @Delete(':id/pembayaran/:pembayaranId')
+    @UseGuards(AuthGuard)
+    @ApiBearerAuth()
+    removePembayaran(
+        @Param('id', ParseIntPipe) id: number,
+        @Param('pembayaranId', ParseIntPipe) pembayaranId: number
+    ) {
+        return this.penerimaanBarangService.removePembayaran(id, pembayaranId)
     }
 }

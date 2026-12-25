@@ -25,12 +25,101 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## API Documentation
+
+Dokumentasi lengkap semua endpoint API (untuk frontend/AI) tersedia di [docs/API_ENDPOINTS.md](docs/API_ENDPOINTS.md).
+Swagger UI juga tersedia di `GET /api` saat aplikasi berjalan.
+
+## Database
+
+Aplikasi memakai MySQL/MariaDB dengan akses via Prisma. Ada tiga database di server:
+
+| Database | Peran |
+|---|---|
+| `kasir_staging` | Data asli/live (production) — **jangan diubah dari backend dev** |
+| `kasir_dev` | Database pengembangan — dipakai oleh `.env` |
+| `kasir_dev_backup_YYYYMMDDHHMMSS` | Backup dev, dibuat otomatis setiap kali sinkronisasi berjalan |
+
+Skema database selalu berubah lewat **Prisma Migrate**, bukan dengan mengedit tabel langsung:
+
+```bash
+# saat membuat perubahan skema di development
+npx prisma migrate dev --name nama_perubahan
+
+# menerapkan migrasi yang sudah ada (mis. setelah pull / di server)
+npx prisma migrate deploy
+
+# cek migrasi mana yang belum diterapkan
+npx prisma migrate status
+```
+
+### Menyegarkan data dev dari staging
+
+Ketika data `kasir_staging` bertambah dan Anda ingin data terbaru di `kasir_dev`, jalankan:
+
+```bash
+npm run db:sync
+```
+
+Yang dilakukan skrip `scripts/sync-staging-to-dev.js`:
+
+1. Membuat **backup penuh** `kasir_dev` ke `kasir_dev_backup_<timestamp>` (semua tabel aplikasi + jumlah baris divalidasi). Tabel `_prisma_migrations` **tidak** ikut dibackup — riwayat migrasi dikelola Prisma, bukan data aplikasi.
+2. Mengosongkan lalu mengisi ulang tabel transaksi dari staging, **ID asli dipertahankan**: `Barang`, `Penjualan`, `DetailPenjualan`, `Penerimaan`, `DetailPenerimaan`.
+3. Tabel `User` (beserta password) dan master lain tidak disentuh.
+4. Verifikasi otomatis: jumlah baris per tabel + 15 relasi foreign key (nilai `NULL` diabaikan, bukan dianggap rusak).
+5. `auto_increment` dilaporkan setelah salin supaya insert baru tidak menabrak ID lama.
+
+Skrip memakai flag `--confirm` (sudah dipasang di `npm run db:sync`) sebagai pengaman, dan menolak berjalan jika `STAGING_DB` sama dengan `DEV_DB`.
+
+**Skenario khusus** (memakai variabel lingkungan, aman untuk PowerShell maupun bash):
+
+```bash
+# uji dulu tanpa menyentuh kasir_dev (menulis ke database sementara)
+# nama database WAJIB berakhiran "_dryrun"
+$env:TARGET_DB='kasir_dev_dryrun'; npm run db:sync          # PowerShell
+TARGET_DB=kasir_dev_dryrun npm run db:sync                 # bash
+
+# cek ulang hasil sinkronisasi terakhir (read-only, tidak mengubah apa pun)
+npm run db:verify
+
+# batalkan: kembalikan kasir_dev ke kondisi sebelum sinkronisasi
+$env:RESTORE_FROM='kasir_dev_backup_20261206002030'; npm run db:sync   # PowerShell
+RESTORE_FROM=kasir_dev_backup_20261206002030 npm run db:sync           # bash
+```
+
+Bila memanggil skrip langsung dengan `node`, tersedia flag setara yang lebih ringkas:
+
+```bash
+node scripts/sync-staging-to-dev.js --confirm
+node scripts/sync-staging-to-dev.js --confirm --target=kasir_dev_dryrun
+node scripts/sync-staging-to-dev.js --verify
+node scripts/sync-staging-to-dev.js --confirm --restore=kasir_dev_backup_20261205235106
+```
+
+> Catatan: pada npm 10 + PowerShell, `npm run db:sync -- --target=...` **tidak** meneruskan argumen ke skrip, jadi gunakan variabel lingkungan seperti di atas.
+
+Setelah uji coba, hapus database sementara dan backup yang sudah tidak diperlukan:
+
+```sql
+DROP DATABASE IF EXISTS kasir_dev_dryrun;
+DROP DATABASE kasir_dev_backup_20261205235106;
+```
+
+**Catatan:**
+
+- Jika ada migrasi baru yang belum diterapkan (`prisma migrate status`), jalankan `prisma migrate deploy` **sebelum** sinkronisasi.
+- Restore tidak menyentuh `_prisma_migrations`, karena riwayat migrasi dikelola Prisma, bukan bagian data aplikasi.
+- Kolom yang hanya ada di dev (mis. `Penerimaan.termin`, `metode`, `supplierId`) diisi nilai default saat data staging tidak punya kolom tersebut.
+- Tabel yang hanya ada di dev (mis. `ReturBarang`, `PembayaranPenerimaan`) tidak diisi dari staging karena tidak ada di sana.
+- Skrip membaca kredensial dari `DATABASE_URL` di `.env`; nama database di URL hanya dipakai sebagai peringatan jika tidak cocok dengan `DEV_DB` (target sebenarnya ditentukan `DEV_DB`/`TARGET_DB`).
+- Skrip memakai driver `mariadb`, jadi tidak perlu memasang klien `mysql`/`mysqldump` di mesin.
+
 ## Environment Configuration
 
 The application uses `.env` files for environment configuration.
 
--   `.env`: Used for the development environment.
--   `.env.production`: Used for the production environment.
+-   `.env`: Used for the development environment (points to `kasir_dev`).
+-   `.env.production`: Used for the production environment (points to `kasir_staging`).
 
 Make sure to create a `.env.production` file for the production environment and fill in the correct values for the following variables:
 

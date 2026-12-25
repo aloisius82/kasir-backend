@@ -1,13 +1,54 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { Type } from 'class-transformer'
 import {
+    IsArray,
     IsDateString,
     IsInt,
     IsNumber,
     IsNotEmpty,
     IsOptional,
     IsString,
-    Min
+    Min,
+    ValidateNested
 } from 'class-validator'
+
+export class CreatePembayaranPenerimaanDto {
+    @ApiProperty({ example: 50000 })
+    @IsNotEmpty()
+    @IsNumber()
+    @Min(0)
+    jumlah!: number
+
+    @ApiProperty({ example: '2026-01-15', required: false })
+    @IsOptional()
+    @IsDateString()
+    tanggal?: string
+
+    @ApiProperty({ example: 'cash', required: false, default: 'cash' })
+    @IsOptional()
+    @IsString()
+    metode?: string
+
+    @ApiProperty({ example: 'PAY-2026-001', required: false })
+    @IsOptional()
+    @IsString()
+    refPembayaran?: string
+
+    @ApiProperty({ example: 'Dibayar melalui transfer', required: false })
+    @IsOptional()
+    @IsString()
+    remark?: string
+
+    @ApiProperty({ example: 1, required: false })
+    @IsOptional()
+    @IsInt()
+    userId?: number
+
+    @ApiProperty({ example: 'Budi', required: false })
+    @IsOptional()
+    @IsString()
+    namaPembayar?: string
+}
 
 export class CreatePenerimaanBarangDetailDto {
     @ApiProperty({ example: 1 })
@@ -71,9 +112,11 @@ export class CreatePenerimaanBarangDto {
     @IsString()
     noReferensi?: string
 
-    @ApiProperty({ example: '121' })
-    @IsNumber()
-    orderId?: number
+    @ApiProperty({ example: 121, required: false, nullable: true })
+    @IsOptional()
+    @IsInt()
+    @Min(1)
+    orderId?: number | null
 
     @ApiProperty({ example: 1, required: false, nullable: true })
     @IsOptional()
@@ -81,15 +124,18 @@ export class CreatePenerimaanBarangDto {
     @Min(1)
     supplierId?: number | null
 
-    @ApiProperty({ example: 'ORD-001' })
+    @ApiProperty({ example: 'ORD-001', required: false })
+    @IsOptional()
     @IsString()
     orderNo?: string
 
-    @ApiProperty({ example: 'Budiman' })
+    @ApiProperty({ example: 'Budiman', required: false })
+    @IsOptional()
     @IsString()
     pengirim?: string
 
-    @ApiProperty({ example: 'semua barang sesuai' })
+    @ApiProperty({ example: 'semua barang sesuai', required: false })
+    @IsOptional()
     @IsString()
     remark?: string
 
@@ -156,6 +202,28 @@ export class CreatePenerimaanBarangDto {
     @IsString()
     remarkPembayaran?: string | null
 
+    @ApiProperty({ example: 1, required: false, nullable: true })
+    @IsOptional()
+    @IsInt()
+    userIdPembayar?: number | null
+
+    @ApiProperty({ example: 'Budi', required: false, nullable: true })
+    @IsOptional()
+    @IsString()
+    namaPembayar?: string | null
+
+    @ApiProperty({
+        type: [CreatePembayaranPenerimaanDto],
+        required: false,
+        description:
+            'Daftar pembayaran penerimaan. Jika diisi, field pembayaran tunggal diabaikan.'
+    })
+    @IsOptional()
+    @IsArray()
+    @ValidateNested({ each: true })
+    @Type(() => CreatePembayaranPenerimaanDto)
+    pembayaranList?: CreatePembayaranPenerimaanDto[]
+
     @ApiProperty({
         example: 'cash',
         required: false,
@@ -165,6 +233,18 @@ export class CreatePenerimaanBarangDto {
     @IsOptional()
     @IsString()
     metode?: string | null
+
+    @ApiProperty({
+        example: 'open',
+        required: false,
+        nullable: true,
+        description:
+            'Status penerimaan (open, terima, close, lunas, cancel, jatuh_tempo). ' +
+            'Jika dikosongkan, status ditentukan otomatis dari pembayaran dan termin.'
+    })
+    @IsOptional()
+    @IsString()
+    status?: string | null
 
     @ApiProperty({ type: [CreatePenerimaanBarangDetailDto] })
     details!: CreatePenerimaanBarangDetailDto[]
@@ -183,7 +263,8 @@ export class UpdatePenerimaanBarangDto {
 
     @ApiProperty({ example: 121, required: false, nullable: true })
     @IsOptional()
-    @IsNumber()
+    @IsInt()
+    @Min(1)
     orderId?: number | null
 
     @ApiProperty({ example: 1, required: false, nullable: true })
@@ -273,4 +354,14 @@ export class UpdatePenerimaanBarangDto {
     @IsOptional()
     @IsString()
     metode?: string | null
+
+    @ApiProperty({ example: 1, required: false, nullable: true })
+    @IsOptional()
+    @IsInt()
+    userIdPembayar?: number | null
+
+    @ApiProperty({ example: 'Budi', required: false, nullable: true })
+    @IsOptional()
+    @IsString()
+    namaPembayar?: string | null
 }

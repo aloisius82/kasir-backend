@@ -73,7 +73,7 @@ export class BarangService {
     }
 
     async search(query: SearchQueryDto) {
-        const { key, page, num } = query
+        const { key, page, num, supplierId } = query
         const pageNumber = page || 1
         const itemsPerPage = num || 10
         const skip = (pageNumber - 1) * itemsPerPage
@@ -81,6 +81,15 @@ export class BarangService {
 
         const whereClause = {
             inactive: false,
+            ...(supplierId !== undefined
+                ? {
+                      detailPenerimaan: {
+                          some: {
+                              penerimaan: { supplierId }
+                          }
+                      }
+                  }
+                : {}),
             OR: [
                 {
                     nama: {
